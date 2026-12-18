@@ -1,16 +1,1 @@
-{
- "logo": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/main/msx/img/logo.png",
- "logoSize": "small",
- "menu": [
-  {
-   "icon": "home",
-   "label": "Início",
-   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/home.json"
-  },
-  {
-   "icon": "settings",
-   "label": "Ajustes",
-   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
-  }
- ]
-}
+{"logo":"https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/main/msx/img/logo.png","logoSize":"small","menu":[{"icon":"home","label":"Início","data":"https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/home.json"},{"icon":"settings","label":"Ajustes","data":"https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"},{"icon":"login","label":"Login","data":"https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/login.json"}]}
