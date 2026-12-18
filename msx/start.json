@@ -1,5 +1,9 @@
 {
     "name": "EDPLAY",
-    "version": "1.0.0",
-    "parameter": "menu:request:interaction:init@{PREFIX}{SERVER}/msx/plugin.html"
+    "version": "1.1.0",
+    "parameter": "menu:request:interaction:init@{PREFIX}{SERVER}/msx/plugin.html",
+    "launcher": {
+        "image": "https://msx.mgplay.top/msx/img/logo.png",
+        "color": "#1a1a1a"
+    }
 }
