@@ -1,0 +1,8 @@
+# Para servidores Apache/LiteSpeed (no Caddy, veja Caddyfile.exemplo)
+Options -Indexes
+<IfModule mod_headers.c>
+    <FilesMatch "\.json$">
+        Header set Access-Control-Allow-Origin "*"
+    </FilesMatch>
+    Header unset X-Frame-Options
+</IfModule>

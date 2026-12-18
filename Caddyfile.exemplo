@@ -1,0 +1,20 @@
+# Bloco do Caddy para o EDPLAY TV (Media Station X).
+# Troque /var/www/msx pelo caminho onde a pasta "msx" ficar no servidor.
+msx.mgplay.top {
+    root * /var/www/msx
+
+    # Pastas e arquivos internos nunca abrem pela internet
+    @interno path /msx/data/* /msx/config.php
+    respond @interno 404
+
+    # O MSX lê os arquivos JSON de outro endereço: precisa de CORS
+    @json path *.json
+    header @json Access-Control-Allow-Origin "*"
+    header @json Cache-Control "no-cache"
+
+    # O plugin abre dentro de um iframe: não bloquear
+    header -X-Frame-Options
+
+    php_fastcgi unix//run/php/php-fpm.sock
+    file_server
+}

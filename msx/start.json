@@ -1,0 +1,5 @@
+{
+    "name": "EDPLAY",
+    "version": "1.0.0",
+    "parameter": "menu:request:interaction:init@{PREFIX}{SERVER}/msx/plugin.html"
+}
