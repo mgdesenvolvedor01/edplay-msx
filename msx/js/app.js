@@ -27,8 +27,11 @@
             }
         }
     }
+    function isArr(x) {
+        return Object.prototype.toString.call(x) === "[object Array]";
+    }
     function toArray(x) {
-        if (x instanceof Array) return x;
+        if (isArr(x)) return x;
         var out = [];
         if (x && typeof x === "object") {
             for (var k in x) {
@@ -378,7 +381,7 @@
                     rating: txt(i.rating),
                     duration: txt(i.duration),
                     cover: i.movie_image || i.cover_big || null,
-                    backdrop: bd instanceof Array ? bd[0] : (bd || null),
+                    backdrop: isArr(bd) ? bd[0] : (bd || null),
                     ext: m.container_extension || "mp4"
                 });
             });
@@ -678,7 +681,8 @@
     function useHls() {
         if (prefs.player === "hls") return true;
         if (prefs.player === "native") return false;
-        return platform === "default";
+        /* Navegador (versão web): "default" ou "...-detected". TVs e celulares tocam HLS sozinhos. */
+        return platform === "default" || /-detected$/.test(platform) || platform === "win" || platform === "uwp" || platform === "hbbtv" || platform === "hbbtvop";
     }
     function videoAction(url, kind) {
         if (kind === "live" && /\.m3u8(\?|$)/i.test(url) && useHls()) {
@@ -1573,6 +1577,29 @@
         cb(null);
     }
 
+    /* Botão baixo (altura 1) com ícone e texto: o ícone vai junto do texto, senão um cobre o outro */
+    function fixButtons(root) {
+        function fixItem(it) {
+            if (!it) return;
+            var h = it.layout ? Number(String(it.layout).split(",")[3]) : 1;
+            if (it.type === "button" && it.icon && it.label && h <= 1) {
+                it.label = "{ico:" + it.icon + "} " + it.label;
+                delete it.icon;
+            }
+            if (isArr(it.text)) it.text = it.text.join("{br}");
+            if (it.options) fixPage(it.options);
+        }
+        function fixPage(p) {
+            if (p) each(p.items, fixItem);
+        }
+        if (root) {
+            each(root.pages, fixPage);
+            if (root.template) fixItem(root.template);
+            each(root.items, fixItem);
+        }
+        return root;
+    }
+
     function Handler() {
         this.init = function () { };
         this.ready = function () { };
@@ -1600,7 +1627,7 @@
             boot(function () {
                 try {
                     route(str(dataId), function (resp) {
-                        callback(resp);
+                        callback(fixButtons(resp));
                     });
                 } catch (e) {
                     callback(errorContent(e && e.message));
