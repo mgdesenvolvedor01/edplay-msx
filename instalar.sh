@@ -1,30 +1,128 @@
 #!/bin/bash
-# Instala ou atualiza o EDPLAY TV no servidor.
-# Uso: bash instalar.sh /caminho/da/pasta/do/site   (a pasta que contém, ou vai conter, "msx")
-set -e
-DEST="${1:?Informe a pasta do site, ex.: bash instalar.sh /var/www/msx}"
+# Instala ou atualiza o EDPLAY TV na VPS (Caddy).
+# Uso na VPS (como root):
+#   curl -sL https://github.com/mgdesenvolvedor01/edplay-msx/archive/refs/heads/main.tar.gz | tar xz -C /tmp && bash /tmp/edplay-msx-main/instalar.sh
+# Faz backup de tudo o que troca, em /root/backups.
+set -u
+HOST="${EDPLAY_HOST:-msx.mgplay.top}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
+BK="/root/backups/edplay-$STAMP"
+CADDYFILE="${CADDYFILE:-/etc/caddy/Caddyfile}"
 
-mkdir -p "$DEST"
-if [ -d "$DEST/msx" ]; then
-    mkdir -p /root/backups
-    tar czf "/root/backups/msx-$STAMP.tar.gz" -C "$DEST" msx
-    echo "Backup salvo em /root/backups/msx-$STAMP.tar.gz"
-    # guarda a lista de servidores que a ponte já aprendeu
-    if [ -f "$DEST/msx/data/allowed.php" ]; then cp "$DEST/msx/data/allowed.php" /tmp/edplay-allowed.php; fi
-    rm -rf "$DEST/msx"
-fi
-cp -r "$HERE/msx" "$DEST/msx"
-if [ -f /tmp/edplay-allowed.php ]; then mv /tmp/edplay-allowed.php "$DEST/msx/data/allowed.php"; fi
+ok()   { echo "[OK] $*"; }
+pare() { echo "[PARE] $*"; echo "Nada foi trocado depois deste ponto. Mande uma foto desta tela."; exit 1; }
 
-# PHP para a ponte (api.php)
-if ! command -v php-fpm >/dev/null 2>&1 && ! ls /usr/sbin/php-fpm* >/dev/null 2>&1; then
-    echo "Instalando PHP..."
-    apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq php-fpm php-curl >/dev/null
+mkdir -p "$BK"
+
+# 1) Caddy
+command -v caddy >/dev/null 2>&1 || pare "Não achei o Caddy instalado direto na VPS (pode estar em Docker). $(command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}} {{.Image}}' | head -5)"
+[ -f "$CADDYFILE" ] || pare "Não achei o arquivo $CADDYFILE."
+cp "$CADDYFILE" "$BK/Caddyfile"
+ok "Backup do Caddyfile em $BK/Caddyfile"
+
+# 2) Descobre a pasta do site no bloco de $HOST
+ROOT="$(python3 - "$CADDYFILE" "$HOST" <<'PY'
+import re, sys
+path, host = sys.argv[1], sys.argv[2]
+lines = open(path, encoding="utf-8").read().split("\n")
+depth = 0; inblock = False; root = ""
+for line in lines:
+    s = line.strip()
+    if depth == 0 and s.endswith("{"):
+        addrs = [re.sub(r":(443|80)$", "", a.strip().replace("https://", "").replace("http://", "")) for a in s[:-1].split(",")]
+        inblock = host in addrs
+    if inblock and depth == 1:
+        m = re.match(r"root\s+(?:\*\s+)?(\S+)", s)
+        if m: root = m.group(1)
+    depth += line.count("{") - line.count("}")
+    if depth == 0: inblock = False
+print(root)
+PY
+)"
+[ -n "$ROOT" ] || ROOT="/var/www/$HOST"
+ok "Pasta do site: $ROOT"
+
+# 3) Backup da versão antiga e cópia da nova
+mkdir -p "$ROOT"
+if [ -d "$ROOT/msx" ]; then
+    tar czf "$BK/msx-antigo.tar.gz" -C "$ROOT" msx
+    ok "Backup da versão antiga em $BK/msx-antigo.tar.gz"
+    [ -f "$ROOT/msx/data/allowed.php" ] && cp "$ROOT/msx/data/allowed.php" "$BK/allowed.php"
+    rm -rf "$ROOT/msx"
 fi
-PHPUSER="www-data"
-chown -R "$PHPUSER":"$PHPUSER" "$DEST/msx/data" 2>/dev/null || true
-chmod 750 "$DEST/msx/data"
-echo "Pronto. Arquivos em $DEST/msx"
-ls /run/php/ 2>/dev/null | grep sock || true
+cp -r "$HERE/msx" "$ROOT/msx"
+[ -f "$BK/allowed.php" ] && cp "$BK/allowed.php" "$ROOT/msx/data/allowed.php"
+chmod -R a+rX "$ROOT/msx"
+ok "Arquivos novos em $ROOT/msx"
+
+# 4) PHP para a ponte (api.php)
+if ! ls /run/php/php*-fpm.sock >/dev/null 2>&1; then
+    echo "Instalando PHP (pode levar 1 ou 2 minutos)..."
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq >/dev/null 2>&1
+    apt-get install -y -qq php-fpm php-curl >/dev/null 2>&1 || pare "Não consegui instalar o PHP."
+fi
+SOCK="$(ls /run/php/php*-fpm.sock 2>/dev/null | head -1)"
+[ -n "$SOCK" ] || pare "O PHP foi instalado, mas não achei o arquivo .sock em /run/php."
+PHPUSER="$(ps -o user= -C "$(basename "$(ls /usr/sbin/php-fpm* | head -1)")" 2>/dev/null | grep -v root | head -1)"
+[ -n "$PHPUSER" ] || PHPUSER="www-data"
+chown -R "$PHPUSER" "$ROOT/msx/data"
+chmod 750 "$ROOT/msx/data"
+ok "PHP pronto ($SOCK)"
+
+# 5) Bloco do Caddy para $HOST (CORS, iframe liberado, pasta data fechada, PHP)
+NEW="$BK/Caddyfile.novo"
+python3 - "$CADDYFILE" "$HOST" "$ROOT" "$SOCK" "$NEW" <<'PY' || pare "Não consegui montar o Caddyfile novo."
+import re, sys
+path, host, root, sock, out = sys.argv[1:6]
+block = """%s {
+\troot * %s
+\t@interno path /msx/data/* /msx/config.php
+\trespond @interno 404
+\t@json path *.json
+\theader @json Access-Control-Allow-Origin "*"
+\theader @json Cache-Control "no-cache"
+\theader -X-Frame-Options
+\tphp_fastcgi unix/%s
+\tfile_server
+}""" % (host, root, sock)
+lines = open(path, encoding="utf-8").read().split("\n")
+res = []; depth = 0; skipping = False; replaced = False
+for line in lines:
+    s = line.strip()
+    if depth == 0 and not skipping and s.endswith("{"):
+        addrs = [re.sub(r":(443|80)$", "", a.strip().replace("https://", "").replace("http://", "")) for a in s[:-1].split(",")]
+        if host in addrs:
+            if len(addrs) > 1:
+                sys.stderr.write("O bloco de %s divide espaço com outros endereços: %s\n" % (host, s)); sys.exit(1)
+            skipping = True
+    if not skipping:
+        res.append(line)
+    depth += line.count("{") - line.count("}")
+    if skipping and depth == 0:
+        skipping = False
+        if not replaced:
+            res.append(block); replaced = True
+if not replaced:
+    res.append(""); res.append(block)
+open(out, "w", encoding="utf-8").write("\n".join(res))
+PY
+if caddy validate --config "$NEW" --adapter caddyfile >/dev/null 2>&1; then
+    cp "$NEW" "$CADDYFILE"
+    if systemctl reload caddy 2>/dev/null || caddy reload --config "$CADDYFILE" --adapter caddyfile >/dev/null 2>&1; then
+        ok "Caddy atualizado e recarregado"
+    else
+        cp "$BK/Caddyfile" "$CADDYFILE"
+        pare "O Caddy não recarregou. Voltei o Caddyfile antigo."
+    fi
+else
+    caddy validate --config "$NEW" --adapter caddyfile 2>&1 | tail -3
+    pare "O Caddyfile novo tem erro. Mantive o antigo."
+fi
+
+echo
+echo "=============================================="
+echo " EDPLAY TV instalado em https://$HOST/msx/"
+echo " Backup em: $BK"
+echo "=============================================="
