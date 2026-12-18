@@ -1,0 +1,101 @@
+{
+ "logo": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/main/msx/img/logo.png",
+ "logoSize": "small",
+ "menu": [
+  {
+   "icon": "search",
+   "label": "Pesquisar",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/grid.json"
+  },
+  {
+   "icon": "history",
+   "label": "Vistos recentemente",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "star",
+   "label": "Favoritos",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/grid.json"
+  },
+  {
+   "icon": "rocket-launch",
+   "label": "Lançamentos",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/grid.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 0",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 1",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 2",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 3",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 4",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 5",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 6",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 7",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 8",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 9",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 10",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 11",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 12",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 13",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  },
+  {
+   "icon": "live-tv",
+   "label": "Categoria 14",
+   "data": "https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/live.json"
+  }
+ ]
+}

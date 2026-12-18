@@ -1,0 +1,92 @@
+{
+ "type": "list",
+ "headline": "TV ao vivo",
+ "important": true,
+ "compress": true,
+ "pages": [
+  {
+   "items": [
+    {
+     "type": "button",
+     "layout": "0,0,16,1",
+     "label": "{txt:msx-white-soft:1}   Canal 1",
+     "selection": {
+      "action": "update:content:linfo",
+      "data": {
+       "headline": "Canal 1",
+       "text": "Agora: Jornal"
+      }
+     }
+    },
+    {
+     "type": "button",
+     "layout": "0,1,16,1",
+     "label": "{txt:msx-white-soft:2}   Canal 2",
+     "selection": {
+      "action": "update:content:linfo",
+      "data": {
+       "headline": "Canal 2",
+       "text": "Agora: Jornal"
+      }
+     }
+    },
+    {
+     "type": "button",
+     "layout": "0,2,16,1",
+     "label": "{txt:msx-white-soft:3}   Canal 3",
+     "selection": {
+      "action": "update:content:linfo",
+      "data": {
+       "headline": "Canal 3",
+       "text": "Agora: Jornal"
+      }
+     }
+    },
+    {
+     "type": "button",
+     "layout": "0,3,16,1",
+     "label": "{txt:msx-white-soft:4}   Canal 4",
+     "selection": {
+      "action": "update:content:linfo",
+      "data": {
+       "headline": "Canal 4",
+       "text": "Agora: Jornal"
+      }
+     }
+    },
+    {
+     "type": "button",
+     "layout": "0,4,16,1",
+     "label": "{txt:msx-white-soft:5}   Canal 5",
+     "selection": {
+      "action": "update:content:linfo",
+      "data": {
+       "headline": "Canal 5",
+       "text": "Agora: Jornal"
+      }
+     }
+    },
+    {
+     "type": "button",
+     "layout": "0,5,16,1",
+     "label": "{txt:msx-white-soft:6}   Canal 6",
+     "selection": {
+      "action": "update:content:linfo",
+      "data": {
+       "headline": "Canal 6",
+       "text": "Agora: Jornal"
+      }
+     }
+    },
+    {
+     "id": "linfo",
+     "type": "default",
+     "color": "msx-glass",
+     "layout": "0,6,16,2",
+     "headline": "Canal 1",
+     "text": "Sem guia"
+    }
+   ]
+  }
+ ]
+}

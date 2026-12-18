@@ -1,0 +1,24 @@
+{
+ "type": "pages",
+ "headline": "Início",
+ "pages": [
+  {
+   "items": [
+    {
+     "type": "button",
+     "layout": "0,0,4,3",
+     "icon": "live-tv",
+     "label": "TV ao vivo",
+     "action": "menu:https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/sec.json"
+    },
+    {
+     "type": "button",
+     "layout": "4,0,4,3",
+     "icon": "movie",
+     "label": "Filmes",
+     "action": "menu:https://raw.githubusercontent.com/mgdesenvolvedor01/edplay-msx/proto/p/sec.json"
+    }
+   ]
+  }
+ ]
+}

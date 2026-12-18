@@ -1,0 +1,462 @@
+{
+ "type": "list",
+ "headline": "Filmes",
+ "important": true,
+ "compress": true,
+ "extension": "{ico:menu} favoritar",
+ "pages": [
+  {
+   "items": [
+    {
+     "type": "separate",
+     "layout": "0,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 0",
+     "selection": {
+      "action": "update:content:info0",
+      "data": {
+       "headline": "Filme 0",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "3,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 1",
+     "selection": {
+      "action": "update:content:info0",
+      "data": {
+       "headline": "Filme 1",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "6,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 2",
+     "selection": {
+      "action": "update:content:info0",
+      "data": {
+       "headline": "Filme 2",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "9,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 3",
+     "selection": {
+      "action": "update:content:info0",
+      "data": {
+       "headline": "Filme 3",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "12,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 4",
+     "selection": {
+      "action": "update:content:info0",
+      "data": {
+       "headline": "Filme 4",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "0,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 5",
+     "selection": {
+      "action": "update:content:info0",
+      "data": {
+       "headline": "Filme 5",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "3,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 6",
+     "selection": {
+      "action": "update:content:info0",
+      "data": {
+       "headline": "Filme 6",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "6,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 7",
+     "selection": {
+      "action": "update:content:info0",
+      "data": {
+       "headline": "Filme 7",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "9,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 8",
+     "selection": {
+      "action": "update:content:info0",
+      "data": {
+       "headline": "Filme 8",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "12,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 9",
+     "selection": {
+      "action": "update:content:info0",
+      "data": {
+       "headline": "Filme 9",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "id": "info0",
+     "type": "space",
+     "layout": "0,6,16,2",
+     "headline": "Filme 0",
+     "text": "2026"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "type": "separate",
+     "layout": "0,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 10",
+     "selection": {
+      "action": "update:content:info1",
+      "data": {
+       "headline": "Filme 10",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "3,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 11",
+     "selection": {
+      "action": "update:content:info1",
+      "data": {
+       "headline": "Filme 11",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "6,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 12",
+     "selection": {
+      "action": "update:content:info1",
+      "data": {
+       "headline": "Filme 12",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "9,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 13",
+     "selection": {
+      "action": "update:content:info1",
+      "data": {
+       "headline": "Filme 13",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "12,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 14",
+     "selection": {
+      "action": "update:content:info1",
+      "data": {
+       "headline": "Filme 14",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "0,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 15",
+     "selection": {
+      "action": "update:content:info1",
+      "data": {
+       "headline": "Filme 15",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "3,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 16",
+     "selection": {
+      "action": "update:content:info1",
+      "data": {
+       "headline": "Filme 16",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "6,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 17",
+     "selection": {
+      "action": "update:content:info1",
+      "data": {
+       "headline": "Filme 17",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "9,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 18",
+     "selection": {
+      "action": "update:content:info1",
+      "data": {
+       "headline": "Filme 18",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "12,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 19",
+     "selection": {
+      "action": "update:content:info1",
+      "data": {
+       "headline": "Filme 19",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "id": "info1",
+     "type": "space",
+     "layout": "0,6,16,2",
+     "headline": "Filme 10",
+     "text": "2026"
+    }
+   ]
+  },
+  {
+   "items": [
+    {
+     "type": "separate",
+     "layout": "0,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 20",
+     "selection": {
+      "action": "update:content:info2",
+      "data": {
+       "headline": "Filme 20",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "3,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 21",
+     "selection": {
+      "action": "update:content:info2",
+      "data": {
+       "headline": "Filme 21",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "6,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 22",
+     "selection": {
+      "action": "update:content:info2",
+      "data": {
+       "headline": "Filme 22",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "9,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 23",
+     "selection": {
+      "action": "update:content:info2",
+      "data": {
+       "headline": "Filme 23",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "12,0,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 24",
+     "selection": {
+      "action": "update:content:info2",
+      "data": {
+       "headline": "Filme 24",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "0,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 25",
+     "selection": {
+      "action": "update:content:info2",
+      "data": {
+       "headline": "Filme 25",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "3,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 26",
+     "selection": {
+      "action": "update:content:info2",
+      "data": {
+       "headline": "Filme 26",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "6,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 27",
+     "selection": {
+      "action": "update:content:info2",
+      "data": {
+       "headline": "Filme 27",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "9,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 28",
+     "selection": {
+      "action": "update:content:info2",
+      "data": {
+       "headline": "Filme 28",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "type": "separate",
+     "layout": "12,3,3,3",
+     "color": "msx-glass",
+     "icon": "movie",
+     "title": "Filme 29",
+     "selection": {
+      "action": "update:content:info2",
+      "data": {
+       "headline": "Filme 29",
+       "text": "2026 · {ico:msx-yellow:star} 8"
+      }
+     }
+    },
+    {
+     "id": "info2",
+     "type": "space",
+     "layout": "0,6,16,2",
+     "headline": "Filme 20",
+     "text": "2026"
+    }
+   ]
+  }
+ ]
+}
