@@ -15,7 +15,11 @@
     var BASE = TVXTools.getAbsoluteUrl("plugin.html");
     var PROXY = CFG.proxyUrl ? TVXTools.getAbsoluteUrl(CFG.proxyUrl) : "";
     var IMG = TVXTools.getAbsoluteUrl("img/");
+    var BG = IMG + "fundo.jpg";
+    var HOST = window.location.host;
     var TIMEOUT = 25000;
+    var KIND_ICON = { live: "live-tv", movie: "movie", series: "video-library" };
+    var SEC_NAME = { live: "TV ao vivo", movie: "Filmes", series: "Séries" };
 
     /* ---------------------------------------------------------------------- */
     /* Ferramentas                                                            */
@@ -372,9 +376,9 @@
                 var out = [];
                 each(toArray(r), function (s) {
                     if (kind === "series") {
-                        out.push({ id: s.series_id, name: txt(s.name), icon: s.cover || null, cat: str(s.category_id), added: parseInt(s.last_modified, 10) || 0 });
+                        out.push({ id: s.series_id, name: txt(s.name), icon: s.cover || null, cat: str(s.category_id), added: parseInt(s.last_modified, 10) || 0, year: txt(s.year || s.releaseDate || s.release_date).slice(0, 4), rating: txt(s.rating) });
                     } else {
-                        out.push({ id: s.stream_id, num: s.num, name: txt(s.name), icon: s.stream_icon || null, cat: str(s.category_id), ext: s.container_extension || "mp4", added: parseInt(s.added, 10) || 0 });
+                        out.push({ id: s.stream_id, num: s.num, name: txt(s.name), icon: s.stream_icon || null, cat: str(s.category_id), ext: s.container_extension || "mp4", added: parseInt(s.added, 10) || 0, year: txt(s.year || s.releaseDate || s.release_date).slice(0, 4), rating: kind === "live" ? "" : txt(s.rating) });
                     }
                 });
                 cb(null, out);
@@ -813,20 +817,122 @@
         P.executeAction("update:content:m_" + fid, { label: msg || " " });
     }
 
-    function loginContent() {
+    /* Entrar pelo celular: a TV mostra um QR code; o celular manda usuário e senha para o nosso
+       servidor (api.php / e.php) e a TV pega sozinha. A senha nunca vai em endereço. */
+    var pair = null, pairTimer = null, pairBusy = false;
+    function pairLink() {
+        return pair ? HOST + "/e/" + pair.code : "";
+    }
+    function pairQr() {
+        if (!pair) return null;
+        if (pair.qr) return pair.qr;
+        try {
+            var q = qrcode(0, "M");
+            q.addData("https://" + pairLink());
+            q.make();
+            pair.qr = q.createDataURL(8, 2);
+        } catch (e) {
+            pair.qr = null;
+        }
+        return pair.qr;
+    }
+    function ensurePair(cb) {
+        var now = new Date().getTime();
+        if (pair && now - pair.t < (pair.ttl - 120) * 1000) return cb();
+        if (!PROXY) return cb();
+        viaProxy({ t: "pn" }, function (err, d) {
+            if (!err && d && d.code && d.tok) {
+                pair = { code: str(d.code), tok: str(d.tok), ttl: Number(d.ttl) || 900, t: new Date().getTime() };
+            } else {
+                pair = null;
+            }
+            cb();
+        });
+    }
+    function stopPairPoll() {
+        if (pairTimer) clearInterval(pairTimer);
+        pairTimer = null;
+    }
+    function startPairPoll() {
+        if (pairTimer || !pair) return;
+        pairTimer = setInterval(function () {
+            if (S.phase !== "login" || !pair) return stopPairPoll();
+            if (pairBusy) return;
+            pairBusy = true;
+            viaProxy({ t: "pg", c: pair.code, tok: pair.tok }, function (err, d) {
+                pairBusy = false;
+                if (err || !d) return;
+                if (d.expired) {
+                    stopPairPoll();
+                    pair = null;
+                    P.executeAction("reload:content");
+                    return;
+                }
+                if (d.u && d.p) {
+                    stopPairPoll();
+                    pair = null;
+                    forms.login.fields.user = str(d.u);
+                    forms.login.fields.pass = str(d.p);
+                    P.info("Dados recebidos do celular. Entrando…");
+                    submitLogin();
+                }
+            });
+        }, 3000);
+    }
+
+    function loginContent(cb) {
         var f = forms.login;
         if (!f.msg && S.message) f.msg = "{txt:msx-red:" + txt(S.message) + "}";
-        var items = [fieldItem("login", "user", "0,0,6,1"), fieldItem("login", "pass", "6,0,6,1")];
+        ensurePair(function () {
+            var items = [
+                { type: "space", layout: "0,0,7,6", color: "msx-glass" },
+                { type: "space", layout: "0,0,7,1", headline: "Entrar pelo celular", text: "{txt:msx-white-soft:MAIS RÁPIDO}" }
+            ];
+            var qr = pairQr();
+            if (qr) {
+                items.push({ type: "space", layout: "0,1,3,4", image: qr, imageFiller: "fit" });
+                items.push({
+                    type: "space", layout: "3,1,4,4",
+                    text: "{ico:msx-white:looks-one} Aponte a câmera do celular para o código.{br}{br}" +
+                        "{ico:msx-white:looks-two} Digite seu usuário e senha no celular.{br}{br}" +
+                        "{ico:msx-white:looks-3} Pronto: a TV entra sozinha."
+                });
+                items.push({ type: "space", layout: "0,5,7,1", text: "Sem câmera? Abra no navegador do celular:{br}{txt:msx-white:" + pairLink() + "}" });
+                startPairPoll();
+            } else {
+                items.push({ type: "space", layout: "0,1,7,4", text: "A entrada pelo celular não está disponível agora.{br}{br}Use o controle ao lado para digitar o usuário e a senha." });
+            }
+            items.push({ type: "space", layout: "7,0,5,6", color: "msx-glass" });
+            items.push({ type: "space", layout: "7,0,5,1", headline: "Usuário e senha", text: "{txt:msx-white-soft:PELO CONTROLE}" });
+            items.push({ id: "lu", type: "button", layout: "7,2,5,1", focus: true, label: loginLabel("user"), action: "content:" + req("kbd:user") });
+            items.push({ id: "lp", type: "button", layout: "7,3,5,1", label: loginLabel("pass"), action: "content:" + req("kbd:pass") });
+            items.push(merge({ type: "button", layout: "7,4,5,1", icon: "login", label: "Entrar" }, commit({ a: "submit", f: "login" })));
+            items.push({ id: "m_login", type: "space", layout: "7,5,5,1", label: f.msg || " " });
+            cb({
+                type: "pages",
+                headline: "Entrar",
+                cache: false,
+                background: (S.panel && S.panel.app && S.panel.app.login_bg_url) || null,
+                pages: [{ items: items }]
+            });
+        });
+    }
+    function loginLabel(name) {
+        var v = forms.login.fields[name];
+        if (!v) return FIELD_NAMES[name] + ": —";
+        return FIELD_NAMES[name] + ": " + (name === "pass" ? new Array(v.length + 1).join("•") : txt(v));
+    }
+    /* Teclado para um campo do login. "Pronto" volta e atualiza a tela de entrada. */
+    function kbdContent(name) {
+        var f = forms.login;
+        f.active = name;
+        var items = [fieldItem("login", name, name === "pass" ? "0,0,10,1" : "0,0,12,1")];
+        if (name === "pass") {
+            items.push(merge({ type: "button", layout: "10,0,2,1", icon: f.show ? "visibility-off" : "visibility", label: f.show ? "Ocultar" : "Mostrar" }, commit({ a: "show", f: "login" })));
+        }
         items = items.concat(keyItems("login", 1));
-        items.push(merge({ type: "button", layout: "10,4,2,1", icon: f.show ? "visibility-off" : "visibility", label: f.show ? "Ocultar" : "Mostrar" }, commit({ a: "show", f: "login" })));
-        items.push(merge({ type: "button", layout: "0,5,5,1", icon: "login", label: "Entrar" }, commit({ a: "submit", f: "login" })));
-        items.push(msgItem("login", "5,5,7,1"));
-        return {
-            type: "pages",
-            headline: "Entrar",
-            background: (S.panel && S.panel.app && S.panel.app.login_bg_url) || null,
-            pages: [{ items: items }]
-        };
+        items.push({ type: "button", layout: "0,5,12,1", icon: "done", label: "Pronto", action: "[back|reload:content]" });
+        return { type: "pages", headline: name === "pass" ? "Digite a senha" : "Digite o usuário", pages: [{ items: items }] };
     }
     function codeContent() {
         var items = [fieldItem("code", "c", "1,0,10,1")];
@@ -873,8 +979,7 @@
         if (S.phase === "main") {
             var items = [
                 { icon: "home", label: "Início", data: req("home") },
-                { icon: "search", label: "Buscar", data: req("search") },
-                { icon: "live-tv", label: "Canais", data: req("cats:live") },
+                { icon: "live-tv", label: "TV ao vivo", data: req("cats:live") },
                 { icon: "movie", label: "Filmes", data: req("cats:movie") },
                 { icon: "video-library", label: "Séries", data: req("cats:series") }
             ];
@@ -884,9 +989,10 @@
                 items.push({ icon: "favorite", label: "Novelas", data: req("match:novelas") });
             }
             items.push({ type: "separator" });
-            items.push({ icon: "star", label: "Favoritos", data: req("favs") });
+            items.push({ icon: "search", label: "Pesquisar", data: req("search:all") });
+            items.push({ icon: "star", label: "Favoritos", data: req("favs:all") });
             items.push({ icon: "lock", label: "Adultos", data: req("adult") });
-            items.push({ icon: "settings", label: "Configurações", data: req("settings") });
+            items.push({ icon: "settings", label: "Ajustes", data: req("settings") });
             return menuRoot(items);
         }
         if (S.phase === "login") {
@@ -905,6 +1011,34 @@
             return menuRoot([{ icon: "warning", label: "Manutenção", data: req("maintenance") }]);
         }
         return menuRoot([{ icon: "error", label: "Aviso", data: req("error") }]);
+    }
+    /* Menu lateral de uma seção (TV ao vivo, Filmes, Séries): Pesquisar, Vistos, Favoritos e as
+       categorias. Abre por cima do menu principal; o Voltar do controle volta para ele. */
+    function secAction(kind, focus) {
+        return "menu:" + req("sec:" + kind + ":" + (focus || "@"));
+    }
+    function secMenu(kind, focus, cb) {
+        S.src.cats(kind, function (err, cats) {
+            var items = [
+                { id: "s_search", icon: "search", label: "Pesquisar", data: req("search:" + kind), focus: focus === "@s" },
+                { id: "s_hist", icon: "history", label: "Vistos recentemente", data: req("hist:" + kind), focus: focus === "@h" },
+                { id: "s_favs", icon: "star", label: "Favoritos", data: req("favs:" + kind), focus: focus === "@f" },
+                { type: "separator" }
+            ];
+            var first = true;
+            each(cats, function (c) {
+                if (locked() && isAdult(c.name)) return;
+                catNames[kind + ":" + c.id] = c.name;
+                var it = { icon: KIND_ICON[kind], label: c.name, data: req("grid:" + kind + ":" + c.id) };
+                if (String(c.id) === focus || (focus === "@" && first)) it.focus = true;
+                first = false;
+                items.push(it);
+            });
+            if (err && items.length === 4) items.push({ icon: "error", label: "Erro ao carregar", data: errorContent(err.message) });
+            var root = menuRoot(items);
+            root.headline = SEC_NAME[kind];
+            cb(root);
+        });
     }
 
     function deviceLines() {
@@ -952,13 +1086,21 @@
                     catNames[kind + ":" + c.id] = c.name;
                     out.push({
                         label: (kinds.length > 1 ? "{txt:msx-white-soft:" + KIND_NAME[kind] + "} " : "") + c.name,
-                        action: "content:" + req("grid:" + kind + ":" + c.id)
+                        action: kinds.length > 1 || adultMode ? "content:" + req("grid:" + kind + ":" + c.id) : secAction(kind, c.id)
                     });
                 });
                 left--;
                 if (left === 0) {
                     if (!out.length && failed) return cb(errorContent(failed.message));
                     if (!out.length) return cb(messageContent(title, ["Nenhuma categoria encontrada."], []));
+                    if (kinds.length === 1 && !adultMode) {
+                        var k = kinds[0];
+                        out.unshift(
+                            { label: "{ico:search} Pesquisar", action: secAction(k, "@s") },
+                            { label: "{ico:history} Vistos recentemente", action: secAction(k, "@h") },
+                            { label: "{ico:star} Favoritos", action: secAction(k, "@f") }
+                        );
+                    }
                     cb({
                         type: "list",
                         headline: title,
@@ -971,6 +1113,7 @@
     }
 
     var grids = {};
+    /* Um item (canal, filme ou série) com ação, favoritos e histórico */
     function gridItem(kind, s, dataId, isLast) {
         var name = s.name;
         var fav = { k: kind, id: s.id, name: name, icon: s.icon || null, ext: s.ext || null };
@@ -980,38 +1123,93 @@
             options: favOptions(fav)
         };
         if (s.icon) it.image = s.icon;
-        else it.icon = kind === "live" ? "live-tv" : (kind === "movie" ? "movie" : "video-library");
+        else it.icon = KIND_ICON[kind];
         var live = [];
         if (kind === "live") {
-            it.titleFooter = " ";
             it.playerLabel = name;
             it.action = videoAction(S.src.url("live", s.id), "live");
             it.properties = videoProps({ k: "live", id: s.id, name: name, icon: s.icon || null });
-            if (S.src.kind === "xtream") live.push("interaction:commit:message:epg:" + s.id);
         } else if (kind === "movie") {
             it.action = "panel:" + req("movie:" + s.id);
         } else {
             it.action = "content:" + req("serie:" + s.id);
         }
         if (isLast) live.push("interaction:commit:message:more:" + dataId);
-        if (live.length) it.live = { type: "setup", action: live.length > 1 ? "[" + live.join("|") + "]" : live[0] };
+        if (live.length) it.live = { type: "setup", action: live[0] };
         return it;
     }
-    function buildGrid(g) {
-        var items = [], n = Math.min(g.shown, g.all.length);
+    function metaLine(s) {
+        var m = [];
+        if (s.year && /^\d{4}$/.test(s.year)) m.push(s.year);
+        var r = parseFloat(s.rating);
+        if (r > 0) m.push("{ico:msx-yellow:star} " + (Math.round(r * 10) / 10));
+        return m.length ? m.join(" · ") : " ";
+    }
+    /* Telas no estilo das fotos (grade 16x8 comprimida):
+       - canais: 6 linhas numeradas por página e uma caixa com o nome e o guia embaixo;
+       - filmes/séries: 16 capas por página (8 x 2) e o título, ano e nota embaixo. */
+    var LIVE_PER_PAGE = 6, POSTER_PER_PAGE = 16;
+    function pagedContent(o) {
+        var kind = o.kind, list = o.list, n = list.length;
+        var per = kind === "live" ? LIVE_PER_PAGE : POSTER_PER_PAGE;
+        var pages = [], page = null, p = -1;
         for (var i = 0; i < n; i++) {
-            items.push(gridItem(g.kind, g.all[i], g.dataId, i === n - 1 && n < g.all.length));
+            var s = list[i];
+            if (i % per === 0) {
+                p++;
+                page = { items: [] };
+                pages.push(page);
+                if (kind === "live") {
+                    page.items.push({ type: "space", layout: "0,6,16,2", color: "msx-glass" });
+                    page.items.push({ id: "li" + p, type: "space", layout: "0,6,13,2", headline: s.name, text: "{txt:msx-white-soft:Carregando guia…}" });
+                    page.items.push({ id: "lo" + p, type: "space", layout: "13,6,3,2", image: s.icon || (IMG + "vazio.png"), imageFiller: "fit" });
+                } else {
+                    page.items.push({ id: "gi" + p, type: "space", layout: "0,6,16,2", headline: s.name, text: metaLine(s) });
+                }
+            }
+            var it = gridItem(kind, s, o.dataId, o.more && i === n - 1);
+            var k = i % per;
+            if (kind === "live") {
+                var num = s.num || (i + 1);
+                it.type = "default";
+                it.color = "msx-glass";
+                it.layout = "0," + k + ",16,1";
+                it.centration = "text";
+                it.headline = "{txt:msx-white-soft:" + num + "}{tb}" + txt(s.name);
+                delete it.title;
+                delete it.image;
+                delete it.icon;
+                it.selection = { action: "interaction:commit:message:sel:" + p + ":" + s.id + ":" + (s.icon || "") };
+                if (!o.noEpg) epgNames[s.id] = s.name;
+            } else {
+                it.type = "default";
+                it.layout = ((k % 8) * 2) + "," + (Math.floor(k / 8) * 3) + ",2,3";
+                it.imageFiller = "cover";
+                it.color = "msx-glass";
+                if (s.icon) delete it.title;
+                it.selection = { action: "update:content:gi" + p, data: { headline: s.name, text: metaLine(s) } };
+            }
+            page.items.push(it);
         }
-        var live = g.kind === "live";
         return {
             type: "list",
-            headline: g.title,
-            extension: n < g.all.length ? n + " de " + g.all.length : g.all.length + (g.all.length === 1 ? " item" : " itens"),
-            template: live
-                ? { type: "separate", layout: "0,0,3,2", imageFiller: "fit", color: "msx-glass", enumerate: true }
-                : { type: "separate", layout: "0,0,2,4", imageFiller: "cover", color: "msx-glass", enumerate: false },
-            items: items
+            compress: true,
+            important: true,
+            headline: o.headline,
+            extension: o.extension || null,
+            pages: pages
         };
+    }
+    function buildGrid(g) {
+        var n = Math.min(g.shown, g.all.length);
+        return pagedContent({
+            kind: g.kind,
+            list: g.all.slice(0, n),
+            dataId: g.dataId,
+            more: n < g.all.length,
+            headline: g.headline,
+            extension: n < g.all.length ? n + " de " + g.all.length : g.all.length + (g.all.length === 1 ? " item" : " itens")
+        });
     }
     function gridContent(dataId, kind, catId, cb) {
         var g = grids[dataId];
@@ -1024,9 +1222,10 @@
                 if (locked() && (adultCat || isAdult(s.name))) return;
                 all.push(s);
             });
-            var title = catNames[kind + ":" + catId] || KIND_NAME[kind];
-            if (!all.length) return cb(messageContent(title, ["Esta lista está vazia."], []));
-            g = grids[dataId] = { dataId: dataId, kind: kind, title: title, all: all, shown: CHUNK };
+            var cat = catNames[kind + ":" + catId] || "";
+            var title = SEC_NAME[kind] + (cat ? " {txt:msx-white-soft:· " + txt(cat) + "}" : "");
+            if (!all.length) return cb(messageContent(cat || SEC_NAME[kind], ["Esta lista está vazia."], []));
+            g = grids[dataId] = { dataId: dataId, kind: kind, headline: title, all: all, shown: CHUNK };
             cb(buildGrid(g));
         });
     }
@@ -1037,39 +1236,49 @@
         P.executeAction("reload:content");
     }
 
-    /* Guia de programação: só para os canais que aparecem na tela */
-    var epgCache = {}, epgQueue = [], epgRunning = 0;
-    function epgLabel(list) {
+    /* Guia de programação: pedido quando o canal ganha o foco */
+    var epgCache = {}, epgNames = {}, epgWant = null;
+    function epgText(list) {
         var now = new Date().getTime() / 1000, cur = null, next = null;
         each(list, function (e) {
             if (!cur && e.start <= now && e.end > now) cur = e;
             else if (!next && e.start > now) next = e;
         });
         if (!cur && list.length) cur = list[0];
-        if (!cur) return " ";
-        return "{txt:msx-white-soft:Agora:} " + cur.title;
+        if (!cur) return "{txt:msx-white-soft:Sem guia de programação.}";
+        var hm = function (t) {
+            var d = new Date(t * 1000);
+            return pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+        };
+        var out = "{txt:msx-white-soft:Agora} " + (cur.start ? hm(cur.start) + "  " : "") + txt(cur.title);
+        if (next) out += "{br}{txt:msx-white-soft:Depois} " + hm(next.start) + "  " + txt(next.title);
+        return out;
     }
-    function requestEpg(id) {
-        if (epgCache[id] && epgCache[id].t > new Date().getTime() - 600000) {
-            P.executeAction("update:content:gl" + id, { titleFooter: epgCache[id].label });
+    function selectChannel(p, id, icon) {
+        var name = epgNames[id] || "";
+        var upd = { headline: name, text: "{txt:msx-white-soft:Carregando guia…}" };
+        P.executeAction("update:content:lo" + p, { image: icon || (IMG + "vazio.png") });
+        if (!S.src || S.src.kind !== "xtream") {
+            upd.text = "{txt:msx-white-soft:Sem guia de programação.}";
+            P.executeAction("update:content:li" + p, upd);
             return;
         }
-        epgQueue.push(id);
-        pumpEpg();
-    }
-    function pumpEpg() {
-        while (epgRunning < 3 && epgQueue.length) {
-            (function (id) {
-                epgRunning++;
-                S.src.epg(id, function (err, list) {
-                    epgRunning--;
-                    var label = epgLabel(list || []);
-                    epgCache[id] = { t: new Date().getTime(), label: label };
-                    P.executeAction("update:content:gl" + id, { titleFooter: label });
-                    pumpEpg();
-                });
-            })(epgQueue.shift());
+        var c = epgCache[id];
+        if (c && c.t > new Date().getTime() - 600000) {
+            upd.text = c.text;
+            P.executeAction("update:content:li" + p, upd);
+            return;
         }
+        P.executeAction("update:content:li" + p, upd);
+        epgWant = id;
+        setTimeout(function () {
+            if (epgWant !== id) return;
+            S.src.epg(id, function (err, list) {
+                var text = epgText(list || []);
+                epgCache[id] = { t: new Date().getTime(), text: text };
+                if (epgWant === id) P.executeAction("update:content:li" + p, { headline: name, text: text });
+            });
+        }, 350);
     }
 
     /* ---------------------------------------------------------------------- */
@@ -1192,17 +1401,34 @@
         });
         return { headline: title, items: items };
     }
+    /* Item do histórico ("Continuar assistindo") */
+    function histItem(h) {
+        var it = { title: txt(h.ep || h.name) };
+        if (h.icon) it.image = h.icon;
+        else it.icon = "history";
+        if (h.k === "live") {
+            it.playerLabel = h.name;
+            it.action = videoAction(S.src.url("live", h.id), "live");
+            it.properties = videoProps(h);
+        } else if (h.k === "movie") {
+            it.action = "panel:" + req("movie:" + h.id);
+        } else {
+            it.action = "content:" + req("serie:" + h.id);
+        }
+        return it;
+    }
     function homeContent(cb) {
         var app = (S.panel && S.panel.app) || {};
         var pages = [];
-        var first = [];
+        var first = [
+            { type: "button", layout: "0,0,4,2", icon: "live-tv", label: "TV ao vivo", action: secAction("live"), focus: true },
+            { type: "button", layout: "4,0,4,2", icon: "movie", label: "Filmes", action: secAction("movie") },
+            { type: "button", layout: "8,0,4,2", icon: "video-library", label: "Séries", action: secAction("series") }
+        ];
         var banners = (S.panel && S.panel.banners) || [];
-        each(banners.slice(0, 2), function (b, i) {
-            first.push({ type: "default", layout: (i * 6) + ",0,6,3", image: b.image_url, imageFiller: "cover", color: "msx-glass", titleFooter: b.title ? txt(b.title) : null });
-        });
         var lines = [];
         var dev = (S.panel && S.panel.device) || {};
-        lines.push("Olá" + (dev.client_name ? ", " + txt(dev.client_name) : "") + "! Escolha uma opção no menu.");
+        lines.push("Olá" + (dev.client_name ? ", " + txt(dev.client_name) : "") + "! Escolha TV ao vivo, Filmes ou Séries.");
         var exp = S.user && S.user.exp_date;
         var left = daysLeft(exp);
         if (left !== null) {
@@ -1215,8 +1441,12 @@
             lines.push("{ico:msx-yellow:campaign} {txt:msx-white:" + txt(n.title) + "}");
             lines.push(txt(n.message));
         });
-        var y = first.length ? 3 : 0;
-        first.push({ type: "default", layout: "0," + y + ",12," + (6 - y), color: "msx-glass", headline: "Bem-vindo ao " + txt(app.name || APP), text: lines });
+        var bx = 0;
+        each(banners.slice(0, 2), function (b, i) {
+            first.push({ type: "default", layout: (i * 4) + ",2,4,4", image: b.image_url, imageFiller: "cover", color: "msx-glass", titleFooter: b.title ? txt(b.title) : null });
+            bx = (i + 1) * 4;
+        });
+        first.push({ type: "default", layout: bx + ",2," + (12 - bx) + ",4", color: "msx-glass", headline: "Bem-vindo ao " + txt(app.name || APP), text: lines });
         pages.push({ headline: "Início", items: first });
 
         var hist = [];
@@ -1226,18 +1456,11 @@
         if (hist.length) {
             var items = [];
             each(hist.slice(0, 12), function (h, i) {
-                var it = { type: "separate", layout: ((i % 6) * 2) + "," + (Math.floor(i / 6) * 3) + ",2,3", imageFiller: h.k === "live" ? "fit" : "cover", color: "msx-glass", title: txt(h.ep || h.name) };
-                if (h.icon) it.image = h.icon;
-                else it.icon = "history";
-                if (h.k === "live") {
-                    it.playerLabel = h.name;
-                    it.action = videoAction(S.src.url("live", h.id), "live");
-                    it.properties = videoProps(h);
-                } else if (h.k === "movie") {
-                    it.action = "panel:" + req("movie:" + h.id);
-                } else {
-                    it.action = "content:" + req("serie:" + h.id);
-                }
+                var it = histItem(h);
+                it.type = "separate";
+                it.layout = ((i % 6) * 2) + "," + (Math.floor(i / 6) * 3) + ",2,3";
+                it.imageFiller = h.k === "live" ? "fit" : "cover";
+                it.color = "msx-glass";
                 items.push(it);
             });
             pages.push({ headline: "Continuar assistindo", items: items });
@@ -1253,20 +1476,25 @@
     /* ---------------------------------------------------------------------- */
     /* Busca                                                                    */
     /* ---------------------------------------------------------------------- */
-    var everything = null;
-    function loadEverything(cb) {
-        if (everything) return cb();
-        var data = { live: [], movie: [], series: [] }, left = 3;
-        each(["movie", "series", "live"], function (kind) {
-            S.src.list(kind, null, function (err, list) {
-                data[kind] = list || [];
+    var everything = {};
+    function loadKinds(kinds, cb) {
+        var left = kinds.length;
+        each(kinds, function (kind) {
+            if (everything[kind]) {
                 left--;
-                if (left === 0) {
-                    everything = data;
-                    cb();
-                }
+                if (left === 0) cb();
+                return;
+            }
+            S.src.list(kind, null, function (err, list) {
+                if (!err) everything[kind] = list || [];
+                left--;
+                if (left === 0) cb();
             });
         });
+    }
+    function searchKinds() {
+        var k = forms.search.kind;
+        return k && k !== "all" ? [k] : ["live", "movie", "series"];
     }
     function runSearch(cb) {
         var f = forms.search;
@@ -1276,11 +1504,12 @@
             return;
         }
         setMsg("search", "Buscando…");
-        loadEverything(function () {
+        var kinds = searchKinds();
+        loadKinds(kinds, function () {
             var words = q.split(/\s+/), res = [];
-            each(["movie", "series", "live"], function (kind) {
-                each(everything[kind], function (s) {
-                    if (res.length >= 60) return false;
+            each(kinds, function (kind) {
+                each(everything[kind] || [], function (s) {
+                    if (res.length >= 64) return false;
                     if (locked() && isAdult(s.name)) return;
                     var n = norm(s.name), hit = true;
                     each(words, function (w) {
@@ -1293,12 +1522,17 @@
                 });
             });
             f.results = res;
-            f.msg = res.length ? res.length + (res.length === 1 ? " resultado" : " resultados") + (res.length >= 60 ? " (os 60 primeiros)" : "") : "Nada encontrado.";
+            f.msg = res.length ? res.length + (res.length === 1 ? " resultado" : " resultados") + (res.length >= 64 ? " (os primeiros)" : "") + ": desça para ver" : "Nada encontrado.";
             cb();
         });
     }
-    function searchContent() {
+    function searchContent(kind) {
         var f = forms.search;
+        if (f.kind !== kind) {
+            f.kind = kind;
+            f.results = null;
+            f.msg = "";
+        }
         var items = [fieldItem("search", "q", "0,0,8,1"), merge({ type: "button", layout: "8,0,4,1", icon: "search", label: "Buscar" }, commit({ a: "submit", f: "search" }))];
         items = items.concat(keyItems("search", 1));
         items.push(msgItem("search", "10,4,2,1"));
@@ -1314,60 +1548,113 @@
             it.layout = ((i % 6) * 2) + "," + (Math.floor((i % 12) / 6) * 3) + ",2,3";
             it.imageFiller = r.kind === "live" ? "fit" : "cover";
             it.color = "msx-glass";
-            it.title = "{txt:msx-white-soft:" + KIND_NAME[r.kind] + "} " + it.title;
+            if (kind === "all") it.title = "{txt:msx-white-soft:" + KIND_NAME[r.kind] + "} " + it.title;
             delete it.live;
             page.items.push(it);
         });
-        return { type: "list", headline: "Buscar", cache: false, pages: pages };
+        var title = kind === "all" ? "Pesquisar" : SEC_NAME[kind] + " {txt:msx-white-soft:· Pesquisar}";
+        return { type: "list", headline: title, important: kind !== "all", cache: false, pages: pages };
     }
 
     /* ---------------------------------------------------------------------- */
-    /* Favoritos e Configurações                                               */
+    /* Favoritos, vistos recentemente e Ajustes                                */
     /* ---------------------------------------------------------------------- */
-    function favsContent() {
+    function favsContent(kind) {
         var list = [];
         each(favs(), function (f) {
+            if (kind !== "all" && f.k !== kind) return;
             if (!(locked() && isAdult(f.name))) list.push(f);
         });
-        if (!list.length) return messageContent("Favoritos", ["Você ainda não tem favoritos.", "", "Numa lista, aperte o botão de menu do controle em um item e escolha \"Adicionar aos favoritos\"."], []);
-        var items = [];
+        var title = kind === "all" ? "Favoritos" : SEC_NAME[kind] + " {txt:msx-white-soft:· Favoritos}";
+        if (!list.length) {
+            var c = messageContent("Favoritos", ["Você ainda não tem favoritos aqui.", "", "Numa lista, pare em um item, aperte o botão de menu do controle e escolha \"Adicionar aos favoritos\"."], []);
+            c.headline = title;
+            c.important = kind !== "all";
+            return c;
+        }
+        if (kind !== "all") {
+            var items = [];
+            each(list, function (f) {
+                items.push({ id: f.id, name: f.name, icon: f.icon, ext: f.ext });
+            });
+            return pagedContent({ kind: kind, list: items, headline: title, extension: items.length + (items.length === 1 ? " item" : " itens") });
+        }
+        var all = [];
         each(list, function (f) {
             var it = gridItem(f.k, { id: f.id, name: f.name, icon: f.icon, ext: f.ext }, "", false);
             delete it.live;
-            items.push(it);
+            all.push(it);
         });
         return {
             type: "list",
-            headline: "Favoritos",
+            headline: title,
             template: { type: "separate", layout: "0,0,2,3", imageFiller: "cover", color: "msx-glass", enumerate: false },
+            items: all
+        };
+    }
+    function histContent(kind) {
+        var items = [];
+        each(sget("hist", []), function (h) {
+            if (h.k !== kind) return;
+            if (locked() && isAdult(h.name)) return;
+            var it = histItem(h);
+            items.push(it);
+        });
+        var title = SEC_NAME[kind] + " {txt:msx-white-soft:· Vistos recentemente}";
+        if (!items.length) {
+            var c = messageContent("Vistos recentemente", ["Nada por aqui ainda.", "", "O que você assistir aparece nesta lista."], []);
+            c.headline = title;
+            c.important = true;
+            return c;
+        }
+        return {
+            type: "list",
+            headline: title,
+            important: true,
+            template: kind === "live"
+                ? { type: "separate", layout: "0,0,3,2", imageFiller: "fit", color: "msx-glass", enumerate: false }
+                : { type: "separate", layout: "0,0,2,3", imageFiller: "cover", color: "msx-glass", enumerate: false },
             items: items
         };
     }
-    var PLAYER_NAMES = { auto: "Automático", hls: "Plugin HLS", "native": "Player da TV" };
+    var PLAYER_NAMES = { auto: "Automático", hls: "Plugin HLS", "native": "da própria TV" };
     function settingsContent() {
         var u = S.user || {};
-        var lines = deviceLines();
-        lines.push("");
-        lines.push("Usuário: {txt:msx-white:" + txt(u.username || (S.src && S.src.username) || "-") + "}" + (u.exp_date ? "   Vence em: {txt:msx-white:" + fmtDate(u.exp_date) + "}" : "") + (u.max_connections ? "   Telas: {txt:msx-white:" + txt(u.max_connections) + "}" : ""));
-        lines = lines.concat(supportLines());
-        lines.push("{txt:msx-white-soft:" + APP + " TV " + (CFG.version || "") + " · " + platform + "}");
+        var dev = (S.panel && S.panel.device) || {};
+        var exp = u.exp_date, left = daysLeft(exp);
+        var venc = exp ? fmtDate(exp) + (left !== null && left >= 0 ? " (" + left + (left === 1 ? " dia)" : " dias)") : "") : (dev.lifetime ? "vitalício" : "-");
+        var telas = u.max_connections ? txt(u.max_connections) + (String(u.max_connections) === "1" ? " tela ao mesmo tempo" : " telas ao mesmo tempo") : "-";
+        var situ = dev.state_label || (u.status ? (u.status === "Active" ? "Ativa" : u.status) : "Ativa");
+        function rows(id, x, y, h, labels, values) {
+            return [
+                { type: "space", layout: x + "," + y + ",3," + h, text: "{txt:msx-white-soft:" + labels.join("}{br}{txt:msx-white-soft:") + "}" },
+                { id: id, type: "space", layout: (x + 3) + "," + y + ",7," + h, text: "{txt:msx-white:" + values.join("}{br}{txt:msx-white:") + "}" }
+            ];
+        }
         var unlocked = parental.locked === false;
         var items = [
-            { type: "default", layout: "0,0,12,3", color: "msx-glass", headline: "Aparelho e conta", text: lines },
-            merge({ type: "button", layout: "0,3,4,1", icon: "refresh", label: "Atualizar listas" }, commit({ a: "refresh" })),
-            merge({ type: "button", layout: "4,3,4,1", icon: "vpn-key", label: "Verificar ativação" }, commit({ a: "recheck" })),
-            merge({ type: "button", layout: "8,3,4,1", icon: "logout", label: "Sair / trocar usuário" }, commit({ a: "logout" })),
-            { type: "button", layout: "0,4,4,1", icon: "lock", label: "Alterar PIN +18", action: "content:" + req("pin:change1") },
-            unlocked
-                ? merge({ type: "button", layout: "4,4,4,1", icon: "lock", label: "Bloquear conteúdo +18" }, commit({ a: "lock" }))
-                : { type: "button", layout: "4,4,4,1", icon: "lock-open", label: "Liberar conteúdo +18", action: "content:" + req("pin:unlock") },
-            merge({ type: "button", layout: "8,4,4,1", icon: "live-tv", label: "Player ao vivo: " + PLAYER_NAMES[prefs.player || "auto"] }, commit({ a: "player" })),
-            merge({ type: "button", layout: "0,5,4,1", icon: "tv", label: "Formato ao vivo: " + (prefs.live === "ts" ? ".ts" : ".m3u8") }, commit({ a: "format" })),
-            merge({ type: "button", layout: "4,5,4,1", icon: "history", label: "Limpar histórico" }, commit({ a: "clearhist" })),
-            merge({ type: "button", layout: "8,5,4,1", icon: "delete", label: "Limpar favoritos" }, commit({ a: "clearfavs" }))
+            { type: "space", layout: "0,0,10,8", color: "msx-glass" },
+            { type: "space", layout: "0,0,10,1", headline: "{txt:msx-white-soft:MINHA CONTA}" }
         ];
-        if (parental.pin === "0000") lines.push("{ico:msx-yellow:warning} O PIN +18 ainda é 0000. Troque em \"Alterar PIN +18\".");
-        return { type: "pages", headline: "Configurações", cache: false, pages: [{ items: items }] };
+        items = items.concat(rows("sa", 0, 1, 3, ["Usuário", "Situação", "Vence em", "Telas"],
+            [txt(u.username || (S.src && S.src.username) || "-"), txt(situ), venc, telas]));
+        items.push({ type: "space", layout: "0,4,10,1", headline: "{txt:msx-white-soft:ESTE APARELHO}" });
+        items = items.concat(rows("sb", 0, 5, 2, ["Player", "Canais em", "MAC / Chave", "Versão"],
+            [PLAYER_NAMES[prefs.player || "auto"], prefs.live === "ts" ? ".ts" : "Automático (.m3u8)", device.mac + " / " + device.key, APP + " TV " + (CFG.version || "")]));
+        var tip = parental.pin === "0000" ? "{ico:msx-yellow:warning} A senha +18 ainda é 0000: troque ao lado." : "Canal travando ou sem abrir? Troque o formato dos canais ao lado e tente de novo.";
+        items.push({ type: "space", layout: "0,7,10,1", text: tip });
+        items.push({ type: "space", layout: "10,0,6,8", color: "msx-glass" });
+        items.push({ type: "space", layout: "10,0,6,1", headline: "{txt:msx-white-soft:OPÇÕES}" });
+        items.push(merge({ type: "button", layout: "10,1,6,1", label: "Atualizar conteúdo", focus: true }, commit({ a: "refresh" })));
+        items.push(merge({ type: "button", layout: "10,2,6,1", label: "Formato dos canais: " + (prefs.live === "ts" ? ".ts" : "Automático") }, commit({ a: "format" })));
+        items.push(merge({ type: "button", layout: "10,3,6,1", label: "Player: " + PLAYER_NAMES[prefs.player || "auto"] }, commit({ a: "player" })));
+        items.push({ type: "button", layout: "10,4,6,1", label: "Mudar senha +18", action: "content:" + req("pin:change1") });
+        items.push(unlocked
+            ? merge({ type: "button", layout: "10,5,6,1", label: "Bloquear conteúdo +18" }, commit({ a: "lock" }))
+            : { type: "button", layout: "10,5,6,1", label: "Liberar conteúdo +18", action: "content:" + req("pin:unlock") });
+        items.push(merge({ type: "button", layout: "10,6,6,1", label: "Limpar vistos recentemente" }, commit({ a: "clearhist" })));
+        items.push(merge({ type: "button", layout: "10,7,6,1", label: "Sair desta conta" }, commit({ a: "logout" })));
+        return { type: "pages", compress: true, headline: "Ajustes", cache: false, pages: [{ items: items }] };
     }
 
     /* ---------------------------------------------------------------------- */
@@ -1454,7 +1741,7 @@
     }
     function clearLists() {
         grids = {};
-        everything = null;
+        everything = {};
         recent = null;
         forms.search.results = null;
     }
@@ -1557,7 +1844,8 @@
         var parts = id.split(":");
         var head = parts[0];
         if (head === "init") return cb(initMenu());
-        if (head === "login") return cb(loginContent());
+        if (head === "login") return loginContent(cb);
+        if (head === "kbd") return cb(kbdContent(parts[1] === "pass" ? "pass" : "user"));
         if (head === "device") return cb(messageContent("Aparelho", deviceLines().concat([""]).concat(supportLines()), [merge({ icon: "refresh", label: "Verificar de novo" }, commit({ a: "recheck" }))]));
         if (head === "activation") return cb(activationContent());
         if (head === "code") return cb(codeContent());
@@ -1571,10 +1859,12 @@
         if (head === "pin") return cb(pinContent(parts[1] || "adult"));
         if (S.phase !== "main" || !S.src) return cb(messageContent("Entrar", ["Faça o login primeiro."], [{ icon: "refresh", label: "Recarregar", action: "reload" }]));
         if (head === "home") return homeContent(cb);
-        if (head === "search") return cb(searchContent());
-        if (head === "favs") return cb(favsContent());
+        if (head === "search") return cb(searchContent(parts[1] || "all"));
+        if (head === "favs") return cb(favsContent(parts[1] || "all"));
+        if (head === "hist") return cb(histContent(parts[1] || "live"));
+        if (head === "sec") return secMenu(parts[1], parts.slice(2).join(":") || "@", cb);
         if (head === "settings") return cb(settingsContent());
-        if (head === "cats") return categoriesContent([parts[1]], null, KIND_NAME[parts[1]], false, cb);
+        if (head === "cats") return categoriesContent([parts[1]], null, SEC_NAME[parts[1]], false, cb);
         if (head === "match") {
             var m = MATCH[parts[1]];
             return categoriesContent(m.kinds, m.re, m.title, false, cb);
@@ -1604,6 +1894,7 @@
         function fixPage(p) {
             if (p) each(p.items, fixItem);
         }
+        if (root && !root.menu && !root.background) root.background = BG;
         if (root) {
             each(root.pages, fixPage);
             if (root.template) fixItem(root.template);
@@ -1629,7 +1920,10 @@
             if (!data) return;
             if (data.message) {
                 var msg = str(data.message);
-                if (msg.indexOf("epg:") === 0) requestEpg(msg.slice(4));
+                if (msg.indexOf("sel:") === 0) {
+                    var sp = msg.split(":");
+                    selectChannel(sp[1], sp[2], sp.slice(3).join(":"));
+                }
                 else if (msg.indexOf("more:") === 0) loadMore(msg.slice(5));
                 return;
             }

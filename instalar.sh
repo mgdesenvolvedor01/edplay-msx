@@ -80,6 +80,8 @@ block = """%s {
 \troot * %s
 \t@interno path /msx/data/* /msx/config.php
 \trespond @interno 404
+\t@celular path_regexp celular ^/e/([A-Za-z0-9]{4,8})$
+\trewrite @celular /msx/e.php?c={re.celular.1}
 \t@json path *.json
 \theader @json Access-Control-Allow-Origin "*"
 \theader @json Cache-Control "no-cache"

@@ -145,4 +145,59 @@ if ($t === 'm3u') {
     exit;
 }
 
+/* ---------- entrar pelo celular (QR code) ----------
+ * pn: a TV pede um código novo (vale 15 minutos) e recebe um token secreto.
+ * pg: a TV pergunta se o celular já mandou usuário e senha (precisa do token).
+ * Os dados ficam em data/pair (fechada para a internet) e são apagados assim
+ * que a TV pega, ou quando o código vence. */
+$pairDir = __DIR__ . '/data/pair';
+define('PAIR_TTL', 900);
+
+function pair_clean($dir) {
+    $files = glob($dir . '/*.php');
+    if (!$files) return 0;
+    $left = 0;
+    foreach ($files as $f) {
+        if (@filemtime($f) < time() - PAIR_TTL) @unlink($f);
+        else $left++;
+    }
+    return $left;
+}
+
+if ($t === 'pn') {
+    if (!is_dir($pairDir)) @mkdir($pairDir, 0700, true);
+    if (!is_dir($pairDir) || !is_writable($pairDir)) fail(500, 'Entrada pelo celular indisponível.');
+    if (pair_clean($pairDir) > 500) fail(429, 'Muitos pedidos. Tente de novo em alguns minutos.');
+    $abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $code = '';
+    for ($i = 0; $i < 6; $i++) $code .= $abc[random_int(0, strlen($abc) - 1)];
+    $tok = bin2hex(random_bytes(16));
+    $rec = array('tok' => hash('sha256', $tok), 't' => time());
+    if (@file_put_contents($pairDir . '/' . $code . '.php', "<?php exit; ?>\n" . json_encode($rec), LOCK_EX) === false) fail(500, 'Entrada pelo celular indisponível.');
+    echo json_encode(array('code' => $code, 'tok' => $tok, 'ttl' => PAIR_TTL));
+    exit;
+}
+
+if ($t === 'pg') {
+    $code = isset($in['c']) ? strtoupper((string) $in['c']) : '';
+    $tok = isset($in['tok']) ? (string) $in['tok'] : '';
+    if (!preg_match('/^[A-Z0-9]{6}$/', $code) || $tok === '') fail(400, 'Pedido inválido.');
+    $file = $pairDir . '/' . $code . '.php';
+    if (!is_file($file) || @filemtime($file) < time() - PAIR_TTL) {
+        @unlink($file);
+        echo json_encode(array('expired' => true));
+        exit;
+    }
+    $txt = preg_replace('/^<\?php[^\n]*\n/', '', (string) @file_get_contents($file));
+    $rec = json_decode($txt, true);
+    if (!is_array($rec) || !hash_equals((string) $rec['tok'], hash('sha256', $tok))) fail(403, 'Código inválido.');
+    if (isset($rec['u'])) {
+        @unlink($file);
+        echo json_encode(array('u' => $rec['u'], 'p' => $rec['p']));
+        exit;
+    }
+    echo json_encode(array('wait' => true));
+    exit;
+}
+
 fail(400, 'Pedido inválido.');

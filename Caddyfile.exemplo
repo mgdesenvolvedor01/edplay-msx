@@ -7,6 +7,10 @@ msx.mgplay.top {
     @interno path /msx/data/* /msx/config.php
     respond @interno 404
 
+    # Link curto do QR code: msx.mgplay.top/e/CODIGO abre a página do celular
+    @celular path_regexp celular ^/e/([A-Za-z0-9]{4,8})$
+    rewrite @celular /msx/e.php?c={re.celular.1}
+
     # O MSX lê os arquivos JSON de outro endereço: precisa de CORS
     @json path *.json
     header @json Access-Control-Allow-Origin "*"
