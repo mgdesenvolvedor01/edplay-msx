@@ -289,42 +289,54 @@
                 if (useCache !== false) cache[key] = data;
                 cb(null, data);
             }
-            function direct(next) {
-                if (mixed) {
-                    if (next) next(); else cb({ message: "O servidor usa http e a TV abriu o app em https. Desligue o cadeado no MSX ou ative a ponte (api.php)." });
-                    return;
-                }
-                http("GET", base + "/player_api.php?" + q, null, null, 45000, function (err, data) {
-                    if (err && (err.net || err.bad) && next) {
+            /* Caminhos possíveis, em ordem. O que funcionar fica guardado para a próxima vez. */
+            var httpsBase = base.replace(/^http:/i, "https:").replace(/:80(\/|$)/, "$1");
+            var fails = [];
+            function describe(name, err) {
+                return name + ": " + (err.net ? "sem resposta" : "erro " + (err.status || "?"));
+            }
+            function tryDirect(url, name, next) {
+                http("GET", url + "/player_api.php?" + q, null, null, 45000, function (err, data) {
+                    if (err) {
+                        fails.push(describe(name, err));
                         next();
-                    } else if (err) {
-                        cb(err);
                     } else {
-                        if (via !== "direct") sset("xvia", via = "direct");
+                        if (via !== name) sset("xvia", via = name);
                         ok(data);
                     }
                 });
             }
-            function proxy(next) {
-                if (!PROXY) {
-                    if (next) next(); else cb({ net: true, message: "Sem conexão com o servidor." });
-                    return;
-                }
+            function tryProxy(next) {
+                if (!PROXY) return next();
                 var p = { username: username, password: password };
                 for (k in params) p[k] = params[k];
                 viaProxy({ t: "x", server: base, q: p }, function (err, data) {
-                    if (err && (err.net || err.bad || err.status === 404 || err.status === 403) && next) {
+                    if (err) {
+                        fails.push(describe("ponte", err));
                         next();
-                    } else if (err) {
-                        cb(err);
                     } else {
-                        if (via !== "proxy") sset("xvia", via = "proxy");
+                        if (via !== "ponte") sset("xvia", via = "ponte");
                         ok(data);
                     }
                 });
             }
-            if (via === "proxy" || (mixed && via !== "direct")) proxy(function () { direct(null); });
-            else direct(function () { proxy(null); });
+            var steps = [];
+            if (!mixed) steps.push({ n: "direto", f: function (n) { tryDirect(base, "direto", n); } });
+            if (/^http:/i.test(base)) steps.push({ n: "https", f: function (n) { tryDirect(httpsBase, "https", n); } });
+            steps.push({ n: "ponte", f: tryProxy });
+            /* começa pelo caminho que funcionou da última vez */
+            for (var s1 = 1; s1 < steps.length; s1++) {
+                if (steps[s1].n === via) steps.unshift(steps.splice(s1, 1)[0]);
+            }
+            var i = 0;
+            function run() {
+                if (i >= steps.length) {
+                    cb({ message: "O servidor não respondeu (" + fails.join("; ") + "). Confira usuário e senha ou fale com o suporte." });
+                    return;
+                }
+                steps[i++].f(run);
+            }
+            run();
         }
 
         self.clearCache = function () {
