@@ -5,6 +5,8 @@
 # Faz backup de tudo o que troca, em /root/backups.
 set -u
 HOST="${EDPLAY_HOST:-msx.mgplay.top}"
+# Domínio curto que o cliente também pode digitar (manda /msx/ para o HOST)
+CURTO="${EDPLAY_CURTO:-mgplay.top}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 BK="/root/backups/edplay-$STAMP"
@@ -123,6 +125,53 @@ if not replaced:
     res.append(""); res.append(block)
 open(out, "w", encoding="utf-8").write(re.sub(r"\n{3,}", "\n\n", "\n".join(res)).rstrip("\n") + "\n")
 PY
+# 5b) Domínio curto: no bloco de $CURTO, só o caminho /msx/ vai para https://$HOST/msx/
+#     (o resto do site de $CURTO continua igual)
+python3 - "$NEW" "$CURTO" "$HOST" <<'PY' || pare "Não consegui preparar o domínio curto $CURTO."
+import re, sys
+path, short, host = sys.argv[1:4]
+MARK = "# EDPLAY TV (domínio curto)"
+txt = open(path, encoding="utf-8").read()
+lines = [l for l in txt.split("\n") if MARK not in l]
+# tira o bloco http:// que este instalador criou antes
+out = []; skip = False; depth = 0
+for l in lines:
+    s = l.strip()
+    if depth == 0 and s == "http://%s { #edplay" % short:
+        skip = True
+    if not skip:
+        out.append(l)
+    depth += l.count("{") - l.count("}")
+    if skip and depth == 0:
+        skip = False
+lines = out
+ins = ['\theader /msx/* Access-Control-Allow-Origin "*" ' + MARK,
+       '\tredir /msx/* https://%s{uri} 308 %s' % (host, MARK)]
+res = []; depth = 0; found = False; has_http = False
+for l in lines:
+    s = l.strip()
+    res.append(l)
+    if depth == 0 and s.endswith("{") and not s.startswith("("):
+        addrs = [a.strip() for a in s[:-1].split(",")]
+        plain = [re.sub(r":(443|80)$", "", a.replace("https://", "").replace("http://", "")) for a in addrs]
+        if short in plain:
+            if any(a.startswith("http://") for a in addrs):
+                has_http = True
+            res.extend(ins)
+            found = True
+    depth += l.count("{") - l.count("}")
+if not found:
+    sys.stderr.write("Bloco de %s nao encontrado; dominio curto nao configurado.\n" % short)
+    sys.exit(0)
+if not has_http:
+    res.append("")
+    res.append("http://%s { #edplay" % short)
+    res.extend(ins)
+    res.append("\tredir https://{host}{uri} 308")
+    res.append("}")
+open(path, "w", encoding="utf-8").write(re.sub(r"\n{3,}", "\n\n", "\n".join(res)).rstrip("\n") + "\n")
+PY
+
 if caddy validate --config "$NEW" --adapter caddyfile >/dev/null 2>&1; then
     cp "$NEW" "$CADDYFILE"
     if systemctl reload caddy 2>/dev/null || caddy reload --config "$CADDYFILE" --adapter caddyfile >/dev/null 2>&1; then

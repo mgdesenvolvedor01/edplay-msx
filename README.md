@@ -12,7 +12,7 @@ Versão do app EDPLAY para TVs Samsung, LG e outras, dentro do Media Station X.
 - `Caddyfile.exemplo`: configuração do Caddy (CORS, iframe e pasta de dados fechada).
 
 ## Como o cliente entra
-No Media Station X: Settings → Start Parameter → Setup, digitar `msx.mgplay.top`, ativar o cadeado (HTTPS) e confirmar.
+No Media Station X: Settings → Start Parameter → Setup, digitar `mgplay.top` (ou `msx.mgplay.top`), ativar o cadeado (HTTPS) e confirmar.
 Na tela de entrada: apontar a câmera do celular para o QR code e digitar usuário e senha no celular, ou digitar pelo controle.
 
 ## Atualizar sem o cliente reinstalar
