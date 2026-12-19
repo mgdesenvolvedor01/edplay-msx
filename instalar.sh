@@ -88,7 +88,20 @@ block = """%s {
 \theader -X-Frame-Options
 \tphp_fastcgi unix/%s
 \tfile_server
-}""" % (host, root, sock)
+}
+
+http://%s {
+\t@start path /msx/start.json
+\thandle @start {
+\t\troot * %s
+\t\theader Access-Control-Allow-Origin "*"
+\t\theader Cache-Control "no-cache"
+\t\tfile_server
+\t}
+\thandle {
+\t\tredir https://{host}{uri} 308
+\t}
+}""" % (host, root, sock, host, root)
 lines = open(path, encoding="utf-8").read().split("\n")
 res = []; depth = 0; skipping = False; replaced = False
 for line in lines:
@@ -108,7 +121,7 @@ for line in lines:
             res.append(block); replaced = True
 if not replaced:
     res.append(""); res.append(block)
-open(out, "w", encoding="utf-8").write("\n".join(res))
+open(out, "w", encoding="utf-8").write(re.sub(r"\n{3,}", "\n\n", "\n".join(res)).rstrip("\n") + "\n")
 PY
 if caddy validate --config "$NEW" --adapter caddyfile >/dev/null 2>&1; then
     cp "$NEW" "$CADDYFILE"

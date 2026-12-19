@@ -22,3 +22,18 @@ msx.mgplay.top {
     php_fastcgi unix//run/php/php-fpm.sock
     file_server
 }
+
+# Sem o cadeado, a TV pede http://msx.mgplay.top/msx/start.json.
+# Esse arquivo responde direto (com CORS); o resto vai para https.
+http://msx.mgplay.top {
+    @start path /msx/start.json
+    handle @start {
+        root * /var/www/msx
+        header Access-Control-Allow-Origin "*"
+        header Cache-Control "no-cache"
+        file_server
+    }
+    handle {
+        redir https://{host}{uri} 308
+    }
+}
